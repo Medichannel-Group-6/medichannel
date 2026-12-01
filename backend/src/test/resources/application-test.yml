@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/medichannel_test}
+    username: ${TEST_DB_USERNAME:medichannel}
+    password: ${TEST_DB_PASSWORD:${DB_PASSWORD:}}
+
+app:
+  seed:
+    enabled: false
