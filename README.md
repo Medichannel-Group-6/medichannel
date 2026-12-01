@@ -14,9 +14,26 @@ rule is checked on the server, and live updates are delivered over STOMP WebSock
 | Backend | Spring Boot 3 (Java 21, REST + STOMP WebSockets) — hosted on Render |
 | Database | PostgreSQL 16 — Neon in production |
 
-## Setup
+## Setup and running locally
 
-Setup instructions coming soon.
+Full step-by-step guide: **[docs/setup.md](docs/setup.md)**. Branch and PR rules: **[docs/git-workflow.md](docs/git-workflow.md)**.
+
+Quick start, once the prerequisites are installed (Node.js 20.9+, JDK 21+, PostgreSQL 16+):
+
+```powershell
+# 1. Create the local databases (once). psql asks for your postgres password.
+psql -h localhost -U postgres -v db_password='choose-a-local-password' -f database/create-local-databases.sql
+
+# 2. Create the env files, then fill them in (see docs/setup.md, section 4).
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env.local
+
+# 3. Backend, terminal 1: http://localhost:8080/actuator/health should return {"status":"UP"}
+cd backend; .\mvnw.cmd spring-boot:run
+
+# 4. Frontend, terminal 2: open http://localhost:3000/hello
+cd frontend; npm install; npm run dev
+```
 
 ## Team
 
