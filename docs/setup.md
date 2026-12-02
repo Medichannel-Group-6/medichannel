@@ -1,6 +1,6 @@
 # Setup and run guide — MediChannel
 
-This guide takes a team member from an empty Windows PC to the full stack running locally:
+This guide takes you from an empty Windows PC to the full stack running locally:
 PostgreSQL → Spring Boot API → Next.js frontend. When you're done, http://localhost:3000/hello
 shows **"Hello, world!"** with the backend status **UP**.
 
@@ -38,13 +38,6 @@ git config user.name  "Your Name"
 git config user.email "the-email-linked-to-your-github-account"
 git checkout develop
 ```
-
-Then:
-- Put the **`PROJECT_KNOWLEDGE.md`** file that member1 shared into the repo root.
-- Optional: create **`CLAUDE.md`** in the repo root containing the single line
-  `Read PROJECT_KNOWLEDGE.md before every task.`
-
-Both files are gitignored. `git status` must **not** list them.
 
 See [git-workflow.md](git-workflow.md) for the branch and PR rules.
 
@@ -150,9 +143,6 @@ curl.exe http://localhost:8080/actuator/health
 
 Expected: `{"status":"UP"}`. This includes the database check, so UP means PostgreSQL is reachable too.
 
-> The log prints `Using generated security password: …`. That's expected until the JWT
-> security config is added (M1-09). Ignore it.
-
 ---
 
 ## 6. Run the frontend (Next.js)
@@ -181,14 +171,14 @@ npm run dev
 4. **Start the frontend:** in terminal 2, `cd frontend; npm install; npm run dev`
 5. **Open** http://localhost:3000
 
-If someone added new variable names to an `.env.example`, add them to your own `.env` or
+If new variable names are added to an `.env.example`, add them to your own `.env` or
 `.env.local` too.
 
 ---
 
 ## 8. Checks to run before every commit
 
-Every commit must pass these (rule 4 in `PROJECT_KNOWLEDGE.md`).
+Every commit must pass these.
 
 **Backend:**
 
