@@ -3,6 +3,11 @@ spring:
     url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/medichannel_test}
     username: ${TEST_DB_USERNAME:medichannel}
     password: ${TEST_DB_PASSWORD:${DB_PASSWORD:}}
+  sql:
+    init:
+      # Runs after schema.sql each time a test context starts. Every test run uses new random
+      # encryption keys, so rows left by an earlier run could not be decrypted.
+      data-locations: classpath:test-reset.sql
 
 app:
   seed:
