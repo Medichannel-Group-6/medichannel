@@ -25,6 +25,7 @@ import lk.lankacare.medichannel.dto.auth.RegisterRequest;
 import lk.lankacare.medichannel.dto.auth.WsTicketResponse;
 import lk.lankacare.medichannel.entity.Patient;
 import lk.lankacare.medichannel.entity.User;
+import lk.lankacare.medichannel.entity.enums.AuditAction;
 import lk.lankacare.medichannel.entity.enums.Role;
 import lk.lankacare.medichannel.repository.PatientRepository;
 import lk.lankacare.medichannel.repository.UserRepository;
@@ -40,11 +41,14 @@ public class AuthService {
     public static final int MAX_FAILED_LOGINS = 5;
     public static final Duration LOCK_DURATION = Duration.ofMinutes(15);
 
+    private static final String TARGET_USER = "USER";
+
     private final UserRepository userRepository;
     private final PatientRepository patientRepository;
     private final HmacService hmacService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AuditService auditService;
     private final Clock clock;
 
     /** Checked when the email is unknown, so that case takes as long as a wrong password. */
@@ -52,12 +56,13 @@ public class AuthService {
 
     public AuthService(UserRepository userRepository, PatientRepository patientRepository,
                        HmacService hmacService, PasswordEncoder passwordEncoder, JwtService jwtService,
-                       Clock clock) {
+                       AuditService auditService, Clock clock) {
         this.userRepository = userRepository;
         this.patientRepository = patientRepository;
         this.hmacService = hmacService;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.auditService = auditService;
         this.clock = clock;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
@@ -83,6 +88,7 @@ public class AuthService {
         Patient patient = patientRepository.saveAndFlush(new Patient(user, request.fullName().trim(), nic,
                 nicHash, request.dateOfBirth(), request.gender(), request.phone().trim(),
                 request.address().trim(), false));
+        auditService.record(AuditAction.USER_REGISTERED, user.getId(), Role.CUSTOMER, TARGET_USER, user.getId(), null);
         return toDto(user, patient.getFullName());
     }
 
@@ -97,12 +103,15 @@ public class AuthService {
         Optional<User> found = userRepository.findByEmailHash(hmacService.hashEmail(request.email()));
         if (found.isEmpty()) {
             passwordMatches(request.password(), dummyHash);
+            auditService.record(AuditAction.LOGIN_FAILED, null, null, null, null, "Unknown email");
             throw invalidCredentials();
         }
 
         User user = found.get();
         boolean passwordOk = passwordMatches(request.password(), user.getPasswordHash());
         if (user.isLockedAt(now) || !user.isActive()) {
+            auditService.record(AuditAction.LOGIN_FAILED, null, null, TARGET_USER, user.getId(),
+                    user.isActive() ? "Account is locked" : "Account is inactive");
             throw invalidCredentials();
         }
         if (!passwordOk) {
@@ -113,6 +122,7 @@ public class AuthService {
         user.setFailedLoginCount(0);
         user.setLockedUntil(null);
         user.setLastLoginAt(now);
+        auditService.record(AuditAction.LOGIN_SUCCESS, user.getId(), user.getRole(), TARGET_USER, user.getId(), null);
         JwtService.IssuedToken issued = jwtService.createAccessToken(user);
         return new LoginResponse(issued.token(), issued.expiresAt(), toDto(user));
     }
@@ -134,6 +144,7 @@ public class AuthService {
         PasswordPolicy.validate(request.newPassword());
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
+        auditService.record(AuditAction.PASSWORD_CHANGED, user.getId(), user.getRole(), TARGET_USER, user.getId(), null);
     }
 
     public WsTicketResponse wsTicket() {
@@ -143,9 +154,13 @@ public class AuthService {
 
     private void recordFailedLogin(User user, OffsetDateTime now) {
         int failures = user.getFailedLoginCount() + 1;
+        auditService.record(AuditAction.LOGIN_FAILED, null, null, TARGET_USER, user.getId(), "Wrong password");
         if (failures >= MAX_FAILED_LOGINS) {
             user.setLockedUntil(now.plus(LOCK_DURATION));
             failures = 0;
+            auditService.record(AuditAction.ACCOUNT_LOCKED, null, null, TARGET_USER, user.getId(),
+                    "Locked for " + LOCK_DURATION.toMinutes() + " minutes after " + MAX_FAILED_LOGINS
+                            + " failed logins");
         }
         user.setFailedLoginCount(failures);
     }
