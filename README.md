@@ -34,12 +34,3 @@ cd backend; .\mvnw.cmd spring-boot:run
 # 4. Frontend, terminal 2: open http://localhost:3000/hello
 cd frontend; npm install; npm run dev
 ```
-
-## Team
-
-| Member | Name | Student ID | Area |
-|---|---|---|---|
-| member1 (Leader) | _TBD_ | _TBD_ | Platform, security, auth, admin, deployment |
-| member2 | _TBD_ | _TBD_ | Catalogue, scheduling, notices, caching |
-| member3 | _TBD_ | _TBD_ | Booking, patients, reception, feedback, reports |
-| member4 | _TBD_ | _TBD_ | Real-time, doctor flow, consultation, notifications |
