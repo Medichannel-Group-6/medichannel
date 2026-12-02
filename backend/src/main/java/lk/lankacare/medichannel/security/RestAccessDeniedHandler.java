@@ -18,7 +18,7 @@ import lk.lankacare.medichannel.common.exception.ErrorCode;
 import lk.lankacare.medichannel.common.response.ErrorResponse;
 
 /**
- * 403 FORBIDDEN when a logged-in user calls another role's route. Also writes the section 11 JSON
+ * 403 FORBIDDEN when a logged-in user calls another role's route. Also writes the standard error JSON
  * for errors raised inside the security filters, which run before GlobalExceptionHandler.
  */
 @Component

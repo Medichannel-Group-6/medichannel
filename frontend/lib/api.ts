@@ -26,7 +26,7 @@ export class ApiError extends Error {
 const NETWORK_MESSAGE = "We could not reach the server. Check your connection and try again.";
 const GENERIC_MESSAGE = "Something went wrong. Please try again.";
 
-/** Builds an ApiError from any failed response, whether or not it has the section 11 body. */
+/** Builds an ApiError from any failed response, whether or not it has the standard error body. */
 export async function toApiError(response: Response): Promise<ApiError> {
   try {
     const body = (await response.json()) as Partial<ApiErrorBody>;

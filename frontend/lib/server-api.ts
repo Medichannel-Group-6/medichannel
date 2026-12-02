@@ -4,7 +4,7 @@ import type { NextResponse } from "next/server";
 
 import { ApiError, toApiError } from "@/lib/api";
 
-/** httpOnly cookie that holds the Spring JWT (section 12). */
+/** httpOnly cookie that holds the Spring JWT. */
 export const SESSION_COOKIE = "mc_session";
 
 /** httpOnly: JavaScript cannot read it. secure in production: HTTPS only. lax: not sent on cross-site POSTs. */
@@ -39,7 +39,7 @@ export async function readSessionToken(): Promise<string | undefined> {
   return store.get(SESSION_COOKIE)?.value;
 }
 
-/** Section 11 error body for errors raised by the Next.js layer itself. */
+/** Standard error body for errors raised by the Next.js layer itself. */
 export function errorResponse(status: number, code: string, message: string, path: string): Response {
   return Response.json(
     {

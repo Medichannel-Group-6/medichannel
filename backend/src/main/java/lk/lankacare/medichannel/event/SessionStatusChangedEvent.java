@@ -1,5 +1,5 @@
 package lk.lankacare.medichannel.event;
 
-/** Published on any session status change (m2, m4). */
+/** Published on any session status change. */
 public record SessionStatusChangedEvent(Long sessionId, String status) {
 }

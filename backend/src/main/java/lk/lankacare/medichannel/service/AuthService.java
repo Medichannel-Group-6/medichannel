@@ -36,7 +36,7 @@ import lk.lankacare.medichannel.security.PasswordPolicy;
 @Service
 public class AuthService {
 
-    /** Section 12 lockout: 5 wrong passwords lock the account for 15 minutes. */
+    /** Lockout rule: 5 wrong passwords lock the account for 15 minutes. */
     public static final int MAX_FAILED_LOGINS = 5;
     public static final Duration LOCK_DURATION = Duration.ofMinutes(15);
 

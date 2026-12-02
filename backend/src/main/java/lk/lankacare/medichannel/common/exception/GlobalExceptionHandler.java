@@ -35,7 +35,7 @@ import lk.lankacare.medichannel.common.response.ErrorResponse;
 import lk.lankacare.medichannel.common.response.FieldErrorItem;
 
 /**
- * Turns every exception into the section 11 error JSON. Messages sent to the client come only
+ * Turns every exception into the standard error JSON (ErrorResponse). Messages sent to the client come only
  * from ErrorCode or ApiException, never from the database or a stack trace.
  */
 @RestControllerAdvice

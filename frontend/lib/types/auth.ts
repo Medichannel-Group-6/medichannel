@@ -30,7 +30,7 @@ export type FieldErrorItem = {
   message: string;
 };
 
-/** The error body every API endpoint returns (PROJECT_KNOWLEDGE section 11). */
+/** The error body every API endpoint returns. */
 export type ApiErrorBody = {
   timestamp: string;
   status: number;
@@ -41,7 +41,7 @@ export type ApiErrorBody = {
   fieldErrors: FieldErrorItem[];
 };
 
-/** Landing page after login for each role (section 15). */
+/** Landing page after login for each role. */
 export const ROLE_HOME: Record<Role, string> = {
   CUSTOMER: "/patient",
   DOCTOR: "/doctor",
