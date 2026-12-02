@@ -30,4 +30,6 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
             """)
     Page<AuditLog> search(@Param("action") AuditAction action, @Param("from") OffsetDateTime from,
                           @Param("to") OffsetDateTime to, Pageable pageable);
+
+    long countByActionAndCreatedAtAfter(AuditAction action, OffsetDateTime after);
 }
