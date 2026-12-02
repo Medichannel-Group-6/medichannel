@@ -3,7 +3,7 @@ package lk.lankacare.medichannel.common.response;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/** The single error body every endpoint returns (PROJECT_KNOWLEDGE section 11). */
+/** The single error body every endpoint returns. */
 public record ErrorResponse(
         OffsetDateTime timestamp,
         int status,

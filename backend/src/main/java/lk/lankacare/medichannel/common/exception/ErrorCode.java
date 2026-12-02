@@ -3,7 +3,7 @@ package lk.lankacare.medichannel.common.exception;
 import org.springframework.http.HttpStatus;
 
 /**
- * Every error code the API can return (PROJECT_KNOWLEDGE section 11). The default message is
+ * Every error code the API can return. The default message is
  * safe to show to users: it never contains data from the request or the database.
  */
 public enum ErrorCode {
