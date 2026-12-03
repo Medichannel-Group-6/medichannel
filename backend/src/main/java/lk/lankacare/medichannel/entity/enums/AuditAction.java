@@ -1,0 +1,15 @@
+package lk.lankacare.medichannel.entity.enums;
+
+public enum AuditAction {
+    LOGIN_SUCCESS,
+    LOGIN_FAILED,
+    ACCOUNT_LOCKED,
+    PASSWORD_CHANGED,
+    USER_REGISTERED,
+    USER_CREATED,
+    USER_ACTIVATED,
+    USER_DEACTIVATED,
+    PASSWORD_RESET,
+    SESSION_CANCELLED,
+    CONSULTATION_OPENED
+}

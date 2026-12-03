@@ -1,0 +1,40 @@
+# Render Blueprint for the Spring Boot API (New -> Blueprint in the Render dashboard).
+# No secrets here: every "sync: false" value is typed into the dashboard when the Blueprint is created.
+services:
+  - type: web
+    name: medichannel-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRY_MINUTES
+        value: "120"
+      - key: APP_ENC_KEY
+        sync: false
+      - key: APP_HMAC_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_NAME
+        value: System Administrator
+      - key: SEED_ENABLED
+        value: "false"
+      - key: SEED_DEFAULT_PASSWORD
+        sync: false

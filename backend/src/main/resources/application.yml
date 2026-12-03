@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: medichannel
+  config:
+    # Local secrets live in backend/.env (gitignored). In production they come from Render env vars.
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Colombo
+  sql:
+    init:
+      mode: always
+      schema-locations: optional:classpath:schema.sql
+  jackson:
+    time-zone: Asia/Colombo
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:}
+    expiry-minutes: ${JWT_EXPIRY_MINUTES:120}
+  crypto:
+    enc-key: ${APP_ENC_KEY:}
+    hmac-key: ${APP_HMAC_KEY:}
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    name: ${ADMIN_NAME:System Administrator}
+  seed:
+    enabled: ${SEED_ENABLED:false}
+    default-password: ${SEED_DEFAULT_PASSWORD:}

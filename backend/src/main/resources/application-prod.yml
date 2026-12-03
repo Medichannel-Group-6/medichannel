@@ -1,0 +1,18 @@
+# Production overrides, used on Render (-Dspring.profiles.active=prod in the Dockerfile).
+# Every secret still comes from environment variables set in the Render dashboard.
+
+server:
+  # Render terminates HTTPS and forwards the request; trust its X-Forwarded-* headers.
+  forward-headers-strategy: framework
+  shutdown: graceful
+
+spring:
+  datasource:
+    hikari:
+      # Neon's free tier allows few connections; the app needs only a handful.
+      maximum-pool-size: 5
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: WARN
