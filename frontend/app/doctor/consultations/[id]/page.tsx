@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { ConsultationRoom } from "@/components/consultation/ConsultationRoom";
+import { DoctorConsultationWorkspace } from "@/components/consultation/ConsultationNotesForm";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export default async function DoctorConsultationPage({ params }: PageProps) {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
-      <ConsultationRoom consultationId={consultationId} viewerRole="DOCTOR" />
+      <DoctorConsultationWorkspace consultationId={consultationId} />
     </main>
   );
 }
