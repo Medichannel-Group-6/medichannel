@@ -26,4 +26,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findBySessionIdAndStatusInOrderByAppointmentNumber(Long sessionId,
                                                                         Collection<AppointmentStatus> statuses);
+
+    // --- added by m4 ---
+    boolean existsBySessionIdAndStatus(Long sessionId, AppointmentStatus status);
+
+    Optional<Appointment> findFirstBySessionIdAndStatusOrderByAppointmentNumberAsc(Long sessionId,
+                                                                                   AppointmentStatus status);
 }
