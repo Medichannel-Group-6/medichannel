@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { DoctorSessionPatientsView } from "@/components/doctor/PatientQueueTable";
+import { SessionControlPanel } from "@/components/doctor/SessionControlPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export default async function DoctorSessionDetailPage({ params }: PageProps) {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
-      <DoctorSessionPatientsView sessionId={sessionId} />
+      <SessionControlPanel sessionId={sessionId} />
     </main>
   );
 }
