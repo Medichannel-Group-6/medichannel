@@ -109,4 +109,62 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
 
         Long getActiveCount();
     }
+
+    @org.springframework.data.jpa.repository.Query(
+            value = """
+                    SELECT session
+                    FROM Session session
+                    JOIN FETCH session.doctor doctor
+                    JOIN FETCH doctor.specialisation
+                    LEFT JOIN FETCH session.room
+                    WHERE session.sessionDate = :date
+                      AND session.status IN :statuses
+                      AND (:doctorId IS NULL OR doctor.id = :doctorId)
+                      AND (:specialisationId IS NULL OR doctor.specialisation.id = :specialisationId)
+                      AND (:type IS NULL OR session.sessionType = :type)
+                    ORDER BY session.sessionDate ASC, session.startTime ASC
+                    """,
+            countQuery = """
+                    SELECT COUNT(session)
+                    FROM Session session
+                    WHERE session.sessionDate = :date
+                      AND session.status IN :statuses
+                      AND (:doctorId IS NULL OR session.doctor.id = :doctorId)
+                      AND (:specialisationId IS NULL
+                           OR session.doctor.specialisation.id = :specialisationId)
+                      AND (:type IS NULL OR session.sessionType = :type)
+                    """)
+    org.springframework.data.domain.Page<Session> searchPublicSessions(
+            @org.springframework.data.repository.query.Param("doctorId") Long doctorId,
+            @org.springframework.data.repository.query.Param("specialisationId") Long specialisationId,
+            @org.springframework.data.repository.query.Param("date") LocalDate date,
+            @org.springframework.data.repository.query.Param("type")
+                    lk.lankacare.medichannel.entity.enums.SessionType type,
+            @org.springframework.data.repository.query.Param("statuses")
+                    Collection<SessionStatus> statuses,
+            org.springframework.data.domain.Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT session
+            FROM Session session
+            JOIN FETCH session.doctor doctor
+            JOIN FETCH doctor.specialisation
+            LEFT JOIN FETCH session.room
+            WHERE session.id = :id
+            """)
+    Optional<Session> findPublicSessionById(
+            @org.springframework.data.repository.query.Param("id") Long id);
+
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT session
+            FROM Session session
+            LEFT JOIN FETCH session.room
+            WHERE session.doctor.id = :doctorId
+              AND session.sessionDate BETWEEN :from AND :to
+            ORDER BY session.sessionDate ASC, session.startTime ASC
+            """)
+    List<Session> findDoctorSessions(
+            @org.springframework.data.repository.query.Param("doctorId") Long doctorId,
+            @org.springframework.data.repository.query.Param("from") LocalDate from,
+            @org.springframework.data.repository.query.Param("to") LocalDate to);
 }
