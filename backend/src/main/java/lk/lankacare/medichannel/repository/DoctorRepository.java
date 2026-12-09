@@ -1,10 +1,19 @@
 package lk.lankacare.medichannel.repository;
 
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
-import org.springframework.data.jpa.repository.JpaRepository;
-
 import lk.lankacare.medichannel.entity.Doctor;
+import lk.lankacare.medichannel.entity.enums.FeedbackStatus;
+import lk.lankacare.medichannel.entity.enums.SessionStatus;
+import lk.lankacare.medichannel.entity.enums.SessionType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface DoctorRepository extends JpaRepository<Doctor, Long> {
 
@@ -12,28 +21,30 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
 
     boolean existsBySlmcRegNo(String slmcRegNo);
 
+    boolean existsBySlmcRegNoAndIdNot(String slmcRegNo, Long id);
+
     boolean existsByUserId(Long userId);
 
-    // --- added by m2 ---
-    @org.springframework.data.jpa.repository.Query(
-            value = """
-                    SELECT doctor
-                    FROM Doctor doctor
-                    JOIN FETCH doctor.specialisation
-                    WHERE doctor.active = true
-                      AND (:name IS NULL OR
-                           LOWER(doctor.fullName) LIKE LOWER(CONCAT('%', :name, '%')))
-                      AND (:specialisationId IS NULL OR doctor.specialisation.id = :specialisationId)
-                      AND ((:date IS NULL AND :type IS NULL) OR EXISTS (
-                           SELECT session.id
-                           FROM Session session
-                           WHERE session.doctor = doctor
-                             AND session.status IN :sessionStatuses
-                             AND (:date IS NULL OR session.sessionDate = :date)
-                             AND (:type IS NULL OR session.sessionType = :type)
-                      ))
-                    ORDER BY doctor.fullName ASC
-                    """,
+    Optional<Doctor> findByIdAndActiveTrue(Long id);
+
+    @Query(value = """
+            SELECT doctor
+            FROM Doctor doctor
+            JOIN FETCH doctor.specialisation
+            WHERE doctor.active = true
+              AND (:name IS NULL OR
+                   LOWER(doctor.fullName) LIKE LOWER(CONCAT('%', :name, '%')))
+              AND (:specialisationId IS NULL OR doctor.specialisation.id = :specialisationId)
+              AND ((:date IS NULL AND :type IS NULL) OR EXISTS (
+                   SELECT session.id
+                   FROM Session session
+                   WHERE session.doctor = doctor
+                     AND session.status IN :sessionStatuses
+                     AND (:date IS NULL OR session.sessionDate = :date)
+                     AND (:type IS NULL OR session.sessionType = :type)
+              ))
+            ORDER BY doctor.fullName ASC
+            """,
             countQuery = """
                     SELECT COUNT(doctor)
                     FROM Doctor doctor
@@ -50,17 +61,15 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
                              AND (:type IS NULL OR session.sessionType = :type)
                       ))
                     """)
-    org.springframework.data.domain.Page<Doctor> searchPublicDoctors(
-            @org.springframework.data.repository.query.Param("name") String name,
-            @org.springframework.data.repository.query.Param("specialisationId") Long specialisationId,
-            @org.springframework.data.repository.query.Param("date") java.time.LocalDate date,
-            @org.springframework.data.repository.query.Param("type")
-                    lk.lankacare.medichannel.entity.enums.SessionType type,
-            @org.springframework.data.repository.query.Param("sessionStatuses")
-                    java.util.Collection<lk.lankacare.medichannel.entity.enums.SessionStatus> sessionStatuses,
-            org.springframework.data.domain.Pageable pageable);
+    Page<Doctor> searchPublicDoctors(
+            @Param("name") String name,
+            @Param("specialisationId") Long specialisationId,
+            @Param("date") LocalDate date,
+            @Param("type") SessionType type,
+            @Param("sessionStatuses") Collection<SessionStatus> sessionStatuses,
+            Pageable pageable);
 
-    @org.springframework.data.jpa.repository.Query("""
+    @Query("""
             SELECT feedback.doctor.id AS doctorId,
                    AVG(feedback.rating) AS averageRating,
                    COUNT(feedback.id) AS ratingCount
@@ -69,12 +78,11 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
               AND feedback.status = :status
             GROUP BY feedback.doctor.id
             """)
-    java.util.List<PublicDoctorRating> findApprovedRatingSummaries(
-            @org.springframework.data.repository.query.Param("doctorIds") java.util.Collection<Long> doctorIds,
-            @org.springframework.data.repository.query.Param("status")
-                    lk.lankacare.medichannel.entity.enums.FeedbackStatus status);
+    List<PublicDoctorRating> findApprovedRatingSummaries(
+            @Param("doctorIds") Collection<Long> doctorIds,
+            @Param("status") FeedbackStatus status);
 
-    @org.springframework.data.jpa.repository.Query("""
+    @Query("""
             SELECT session.doctor.id AS doctorId,
                    MIN(session.sessionDate) AS nextSessionDate
             FROM Session session
@@ -85,16 +93,28 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
               AND (:type IS NULL OR session.sessionType = :type)
             GROUP BY session.doctor.id
             """)
-    java.util.List<PublicDoctorNextSession> findNextSessionDates(
-            @org.springframework.data.repository.query.Param("doctorIds") java.util.Collection<Long> doctorIds,
-            @org.springframework.data.repository.query.Param("sessionStatuses")
-                    java.util.Collection<lk.lankacare.medichannel.entity.enums.SessionStatus> sessionStatuses,
-            @org.springframework.data.repository.query.Param("today") java.time.LocalDate today,
-            @org.springframework.data.repository.query.Param("requestedDate") java.time.LocalDate requestedDate,
-            @org.springframework.data.repository.query.Param("type")
-                    lk.lankacare.medichannel.entity.enums.SessionType type);
+    List<PublicDoctorNextSession> findNextSessionDates(
+            @Param("doctorIds") Collection<Long> doctorIds,
+            @Param("sessionStatuses") Collection<SessionStatus> sessionStatuses,
+            @Param("today") LocalDate today,
+            @Param("requestedDate") LocalDate requestedDate,
+            @Param("type") SessionType type);
 
-    java.util.Optional<Doctor> findByIdAndActiveTrue(Long id);
+    @Query(value = """
+            SELECT doctor
+            FROM Doctor doctor
+            JOIN FETCH doctor.specialisation
+            WHERE (:specialisationId IS NULL OR doctor.specialisation.id = :specialisationId)
+            ORDER BY doctor.fullName ASC
+            """,
+            countQuery = """
+                    SELECT COUNT(doctor)
+                    FROM Doctor doctor
+                    WHERE (:specialisationId IS NULL OR doctor.specialisation.id = :specialisationId)
+                    """)
+    Page<Doctor> searchManagerDoctors(
+            @Param("specialisationId") Long specialisationId,
+            Pageable pageable);
 
     interface PublicDoctorRating {
         Long getDoctorId();
@@ -107,6 +127,6 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
     interface PublicDoctorNextSession {
         Long getDoctorId();
 
-        java.time.LocalDate getNextSessionDate();
+        LocalDate getNextSessionDate();
     }
 }

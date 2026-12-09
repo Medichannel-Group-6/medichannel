@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import lk.lankacare.medichannel.entity.enums.SessionType;
 
-/** Query parameters for the public doctor directory. */
+/** Immutable query parameters for the public doctor directory and its cache key. */
 public record PublicDoctorSearch(
         @Size(max = 120) String name,
         @Positive Long specialisationId,

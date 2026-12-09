@@ -15,8 +15,9 @@ import lk.lankacare.medichannel.entity.Doctor;
 import lk.lankacare.medichannel.entity.enums.FeedbackStatus;
 import lk.lankacare.medichannel.entity.enums.SessionStatus;
 import lk.lankacare.medichannel.repository.DoctorRepository;
-import lk.lankacare.medichannel.repository.DoctorRepository.PublicDoctorRating;
 import lk.lankacare.medichannel.repository.DoctorRepository.PublicDoctorNextSession;
+import lk.lankacare.medichannel.repository.DoctorRepository.PublicDoctorRating;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,7 @@ public class PublicDoctorService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "publicDoctors", key = "#p0")
     public PageResponse<PublicDoctorDto> search(PublicDoctorSearch search) {
         String name = search.name() == null || search.name().isBlank()
                 ? null
@@ -64,6 +66,7 @@ public class PublicDoctorService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "publicDoctor", key = "#p0")
     public PublicDoctorDto get(Long doctorId) {
         Doctor doctor = doctorRepository.findByIdAndActiveTrue(doctorId)
                 .orElseThrow(NotFoundException::new);
@@ -99,7 +102,7 @@ public class PublicDoctorService {
                         PublicDoctorNextSession::getNextSessionDate));
     }
 
-    private PublicDoctorDto toDto(
+    private static PublicDoctorDto toDto(
             Doctor doctor,
             PublicDoctorRating rating,
             LocalDate nextSessionDate) {
