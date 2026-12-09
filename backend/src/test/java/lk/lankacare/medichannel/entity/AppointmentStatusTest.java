@@ -36,6 +36,7 @@ class AppointmentStatusTest {
         assertThat(ARRIVED.canTransitionTo(NO_SHOW, PHYSICAL)).isTrue();
         assertThat(BOOKED.canTransitionTo(CANCELLED, PHYSICAL)).isTrue();
         assertThat(BOOKED.canTransitionTo(CANCELLED, ONLINE)).isTrue();
+        assertThat(ARRIVED.canTransitionTo(CANCELLED, PHYSICAL)).isTrue();
     }
 
     @Test
@@ -47,7 +48,6 @@ class AppointmentStatusTest {
     @Test
     void forbiddenTransitions() {
         assertThat(BOOKED.canTransitionTo(COMPLETED, PHYSICAL)).isFalse();
-        assertThat(ARRIVED.canTransitionTo(CANCELLED, PHYSICAL)).isFalse();
         assertThat(IN_CONSULTATION.canTransitionTo(NO_SHOW, ONLINE)).isFalse();
         assertThat(COMPLETED.canTransitionTo(BOOKED, PHYSICAL)).isFalse();
         assertThat(CANCELLED.canTransitionTo(BOOKED, ONLINE)).isFalse();
@@ -72,6 +72,18 @@ class AppointmentStatusTest {
         assertThatThrownBy(() -> appointment.changeStatus(CANCELLED, now))
                 .isInstanceOf(ConflictException.class);
         assertThat(appointment.getStatus()).isEqualTo(IN_CONSULTATION);
+    }
+
+    @Test
+    void arrivedAppointmentCanBeCancelled() {
+        OffsetDateTime now = OffsetDateTime.parse("2026-12-04T10:05:00+05:30");
+        Appointment appointment = appointmentIn(PHYSICAL);
+
+        appointment.changeStatus(ARRIVED, now);
+        appointment.changeStatus(CANCELLED, now.plusMinutes(5));
+
+        assertThat(appointment.getStatus()).isEqualTo(CANCELLED);
+        assertThat(appointment.getCancelledAt()).isEqualTo(now.plusMinutes(5));
     }
 
     private static Appointment appointmentIn(SessionType type) {
