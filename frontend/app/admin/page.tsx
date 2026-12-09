@@ -1,9 +1,7 @@
-import { Card } from "@/components/ui/Card";
+import { AdminDashboard } from "@/components/admin/AdminDashboard";
+
+export const dynamic = "force-dynamic";
 
 export default function AdminDashboardPage() {
-  return (
-    <Card>
-      <h2 className="text-lg font-semibold text-slate-900">Coming soon</h2>
-    </Card>
-  );
+  return <AdminDashboard />;
 }

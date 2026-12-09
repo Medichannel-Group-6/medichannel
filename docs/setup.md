@@ -1,8 +1,8 @@
 # Setup and run guide — MediChannel
 
 This guide takes you from an empty Windows PC to the full stack running locally:
-PostgreSQL → Spring Boot API → Next.js frontend. When you're done, http://localhost:3000/hello
-shows **"Hello, world!"** with the backend status **UP**.
+PostgreSQL → Spring Boot API → Next.js frontend. When you're done, http://localhost:3000/doctors
+lists doctors from the API and you can sign in at http://localhost:3000/login.
 
 All commands are for **PowerShell**, run from the repository root unless a step says otherwise.
 Nobody installs Docker. The only Dockerfile is built by Render in the cloud.
@@ -156,9 +156,11 @@ npm run dev
 ```
 
 - `npm install` is needed only the first time and after someone changes `package.json`.
-- Open **http://localhost:3000/hello**. You should see **"Hello, world!"** and a green dot with
-  **Spring Boot API + PostgreSQL: UP**.
-- If the backend isn't running, the page shows a red dot with **DOWN — Backend is not reachable**.
+- Open **http://localhost:3000/doctors**. With `SEED_ENABLED=true` you should see the seeded
+  doctors; with an empty database you see "No doctors found" (not an error).
+- Sign in at **http://localhost:3000/login** with the admin account from `backend/.env`. You land
+  on the admin dashboard.
+- If the backend isn't running, data pages show an error with a **Try again** button.
 - Press **Ctrl+C** to stop the frontend.
 
 ---
@@ -213,6 +215,6 @@ npm run build
 | Start-up fails with an error mentioning `DB_URL` or `DataSource` | `backend/.env` is missing, or you started the API from the wrong folder. Spring reads `.env` from the current folder, so run it from inside `backend/`. |
 | `Port 8080 was already in use` | Another API instance is still running. Stop it with Ctrl+C, or find it with `netstat -ano \| findstr :8080`. |
 | Next.js starts on port 3001 instead of 3000 | Port 3000 is in use. Stop the other app. `FRONTEND_URL` (CORS) expects 3000. |
-| `/hello` shows **DOWN** while the backend is running | Check `API_BASE_URL=http://localhost:8080` in `frontend/.env.local`, then restart `npm run dev`. Next.js reads env files only at start-up. |
+| Pages show "could not reach the server" while the backend is running | Check `API_BASE_URL=http://localhost:8080` in `frontend/.env.local`, then restart `npm run dev`. Next.js reads env files only at start-up. |
 | `mvnw.cmd` is not recognized | Run it from inside `backend/`, and type the leading `.\` (PowerShell doesn't run programs from the current folder without it). |
 | `npm install` fails with `ECONNRESET` | A network hiccup. Run `npm install` again. |

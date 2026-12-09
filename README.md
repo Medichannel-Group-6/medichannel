@@ -31,6 +31,29 @@ Copy-Item frontend/.env.example frontend/.env.local
 # 3. Backend, terminal 1: http://localhost:8080/actuator/health should return {"status":"UP"}
 cd backend; .\mvnw.cmd spring-boot:run
 
-# 4. Frontend, terminal 2: open http://localhost:3000/hello
+# 4. Frontend, terminal 2: open http://localhost:3000
 cd frontend; npm install; npm run dev
 ```
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | Components, request flow, backend packages, events and caching |
+| [docs/erd.md](docs/erd.md) | Database tables, relationships and constraints |
+| [docs/api.md](docs/api.md) | REST endpoints, roles, pagination and error format |
+| [docs/security.md](docs/security.md) | Authentication, authorisation, encryption, audit log and privacy rules |
+| [docs/realtime.md](docs/realtime.md) | WebSocket topics, live queue, chat and notifications |
+| [docs/deployment.md](docs/deployment.md) | Neon, Render and Vercel deployment |
+| [docs/demo-script.md](docs/demo-script.md) | Step-by-step live demo |
+
+## Roles
+
+| Role | Signs up | Home page | Main tasks |
+|---|---|---|---|
+| Patient | Self sign-up at `/register` | `/patient` | Find doctors, book, cancel, live queue, online consultation, feedback |
+| Doctor | Account created by an admin | `/doctor` | Run sessions, call patients, consultation notes and chat |
+| Manager | Account created by an admin | `/manager` | Doctors, rooms, sessions, reception, walk-ins, payments, notices, reports |
+| Admin | First admin from `ADMIN_EMAIL` at start-up | `/admin` | Staff accounts, password resets, audit log |
+
+Staff accounts start with a temporary password and must change it at the first sign-in.
