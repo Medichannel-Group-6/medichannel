@@ -21,6 +21,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByRole(Role role);
 
+    List<User> findByRoleAndActiveTrueOrderByDisplayNameAsc(Role role);
+
     /** Admin user list. role and q are optional; q matches the display name (case-insensitive). */
     @Query(value = """
             select u from User u
