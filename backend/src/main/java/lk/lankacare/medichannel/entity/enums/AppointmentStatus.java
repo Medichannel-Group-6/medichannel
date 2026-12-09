@@ -19,7 +19,7 @@ public enum AppointmentStatus {
                     || (next == IN_CONSULTATION && type == SessionType.ONLINE)
                     || next == NO_SHOW
                     || next == CANCELLED;
-            case ARRIVED -> next == IN_CONSULTATION || next == NO_SHOW;
+            case ARRIVED -> next == IN_CONSULTATION || next == NO_SHOW || next == CANCELLED;
             case IN_CONSULTATION -> next == COMPLETED;
             case COMPLETED, NO_SHOW, CANCELLED -> false;
         };

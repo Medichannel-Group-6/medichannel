@@ -11,9 +11,11 @@ import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 
+import lk.lankacare.medichannel.websocket.StompAuthChannelInterceptor;
+
 /**
- * Configures plain STOMP-over-WebSocket messaging at /ws with heartbeats and transport limits.
- * Per-destination authentication and authorisation are wired in M4-03.
+ * Configures plain STOMP-over-WebSocket messaging at /ws with heartbeats, transport limits,
+ * and inbound ws-ticket authentication and destination authorisation.
  */
 @Configuration
 @EnableWebSocketMessageBroker
@@ -25,9 +27,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private static final int SEND_TIME_LIMIT_MS = 15_000;
 
     private final String frontendUrl;
+    private final StompAuthChannelInterceptor authChannelInterceptor;
 
-    public WebSocketConfig(@Value("${app.frontend-url}") String frontendUrl) {
+    public WebSocketConfig(@Value("${app.frontend-url}") String frontendUrl,
+                           StompAuthChannelInterceptor authChannelInterceptor) {
         this.frontendUrl = frontendUrl;
+        this.authChannelInterceptor = authChannelInterceptor;
     }
 
     @Bean
@@ -63,6 +68,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        // TODO (M4-03): register StompAuthChannelInterceptor for ws-ticket auth and destination checks.
+        registration.interceptors(authChannelInterceptor);
     }
 }

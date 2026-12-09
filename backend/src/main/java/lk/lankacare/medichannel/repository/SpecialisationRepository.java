@@ -11,4 +11,6 @@ public interface SpecialisationRepository extends JpaRepository<Specialisation, 
     List<Specialisation> findByActiveTrueOrderByName();
 
     boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 }
