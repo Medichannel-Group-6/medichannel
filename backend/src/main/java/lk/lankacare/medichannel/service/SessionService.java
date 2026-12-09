@@ -2,6 +2,8 @@ package lk.lankacare.medichannel.service;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -11,18 +13,27 @@ import lk.lankacare.medichannel.common.exception.ConflictException;
 import lk.lankacare.medichannel.common.exception.ErrorCode;
 import lk.lankacare.medichannel.common.exception.NotFoundException;
 import lk.lankacare.medichannel.common.response.PageResponse;
+import lk.lankacare.medichannel.dto.session.CancelRequest;
+import lk.lankacare.medichannel.dto.session.CancelResultDto;
+import lk.lankacare.medichannel.dto.session.DelayRequest;
 import lk.lankacare.medichannel.dto.session.ManagerSessionDto;
 import lk.lankacare.medichannel.dto.session.SessionRequest;
+import lk.lankacare.medichannel.entity.Appointment;
 import lk.lankacare.medichannel.entity.Doctor;
 import lk.lankacare.medichannel.entity.Room;
 import lk.lankacare.medichannel.entity.Session;
 import lk.lankacare.medichannel.entity.enums.AppointmentStatus;
 import lk.lankacare.medichannel.entity.enums.SessionStatus;
 import lk.lankacare.medichannel.entity.enums.SessionType;
+import lk.lankacare.medichannel.event.SessionCancelledEvent;
+import lk.lankacare.medichannel.event.SessionDelayedEvent;
+import lk.lankacare.medichannel.event.SessionStatusChangedEvent;
+import lk.lankacare.medichannel.repository.AppointmentRepository;
 import lk.lankacare.medichannel.repository.DoctorRepository;
 import lk.lankacare.medichannel.repository.RoomRepository;
 import lk.lankacare.medichannel.repository.SessionRepository;
 import lk.lankacare.medichannel.repository.SessionRepository.ActiveAppointmentCount;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -38,19 +49,25 @@ public class SessionService {
             AppointmentStatus.IN_CONSULTATION);
 
     private final SessionRepository sessionRepository;
+    private final AppointmentRepository appointmentRepository;
     private final DoctorRepository doctorRepository;
     private final RoomRepository roomRepository;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     public SessionService(
             SessionRepository sessionRepository,
+            AppointmentRepository appointmentRepository,
             DoctorRepository doctorRepository,
             RoomRepository roomRepository,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher eventPublisher) {
         this.sessionRepository = sessionRepository;
+        this.appointmentRepository = appointmentRepository;
         this.doctorRepository = doctorRepository;
         this.roomRepository = roomRepository;
         this.clock = clock;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -133,6 +150,75 @@ public class SessionService {
 
         return toDto(session, getActiveCounts(List.of(sessionId))
                 .getOrDefault(sessionId, 0L));
+    }
+
+    @Transactional
+    public ManagerSessionDto open(Long sessionId) {
+        Session session = findSessionForUpdate(sessionId);
+        if (session.getStatus() != SessionStatus.SCHEDULED) {
+            throw new ConflictException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        session.setStatus(SessionStatus.OPEN);
+        eventPublisher.publishEvent(
+                new SessionStatusChangedEvent(sessionId, SessionStatus.OPEN.name()));
+        return toDto(session, getActiveCounts(List.of(sessionId))
+                .getOrDefault(sessionId, 0L));
+    }
+
+    @Transactional
+    public ManagerSessionDto delay(Long sessionId, DelayRequest request) {
+        Session session = findSessionForUpdate(sessionId);
+        if (session.getStatus() != SessionStatus.SCHEDULED
+                && session.getStatus() != SessionStatus.OPEN
+                && session.getStatus() != SessionStatus.IN_PROGRESS) {
+            throw new ConflictException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        int newTotalDelay = session.getDelayMinutes() + request.minutes();
+        if (newTotalDelay > 240) {
+            throw new ConflictException(
+                    ErrorCode.CONFLICT, "The total session delay cannot exceed 240 minutes.");
+        }
+
+        session.setDelayMinutes(newTotalDelay);
+        eventPublisher.publishEvent(new SessionDelayedEvent(sessionId, newTotalDelay));
+        return toDto(session, getActiveCounts(List.of(sessionId))
+                .getOrDefault(sessionId, 0L));
+    }
+
+    @Transactional
+    public CancelResultDto cancel(Long sessionId, CancelRequest request) {
+        Session session = findSessionForUpdate(sessionId);
+        if (session.getStatus() != SessionStatus.SCHEDULED
+                && session.getStatus() != SessionStatus.OPEN) {
+            throw new ConflictException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        session.setStatus(SessionStatus.CANCELLED);
+        session.setCancelReason(request.reason());
+
+        List<Appointment> appointments = appointmentRepository
+                .findBySessionIdAndStatusInOrderByAppointmentNumber(
+                        sessionId, List.of(AppointmentStatus.BOOKED, AppointmentStatus.ARRIVED));
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        List<Long> cancelledAppointmentIds = new ArrayList<>(appointments.size());
+        for (Appointment appointment : appointments) {
+            // Paid appointments remain paid; any refund is handled at the counter.
+            appointment.changeStatus(AppointmentStatus.CANCELLED, now);
+            cancelledAppointmentIds.add(appointment.getId());
+        }
+
+        eventPublisher.publishEvent(
+                new SessionCancelledEvent(sessionId, List.copyOf(cancelledAppointmentIds)));
+        eventPublisher.publishEvent(
+                new SessionStatusChangedEvent(sessionId, SessionStatus.CANCELLED.name()));
+        return new CancelResultDto(sessionId, cancelledAppointmentIds.size());
+    }
+
+    private Session findSessionForUpdate(Long sessionId) {
+        return sessionRepository.findByIdForUpdate(sessionId)
+                .orElseThrow(NotFoundException::new);
     }
 
     private void validateRequest(SessionRequest request) {
