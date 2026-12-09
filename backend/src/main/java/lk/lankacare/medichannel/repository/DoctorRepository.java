@@ -32,15 +32,15 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
             FROM Doctor doctor
             JOIN FETCH doctor.specialisation
             WHERE doctor.active = true
-              AND (:name IS NULL OR
-                   LOWER(doctor.fullName) LIKE LOWER(CONCAT('%', :name, '%')))
+              AND (CAST(:name AS String) IS NULL OR
+                   LOWER(doctor.fullName) LIKE LOWER(CONCAT('%', CAST(:name AS String), '%')))
               AND (:specialisationId IS NULL OR doctor.specialisation.id = :specialisationId)
-              AND ((:date IS NULL AND :type IS NULL) OR EXISTS (
+              AND ((CAST(:date AS LocalDate) IS NULL AND :type IS NULL) OR EXISTS (
                    SELECT session.id
                    FROM Session session
                    WHERE session.doctor = doctor
                      AND session.status IN :sessionStatuses
-                     AND (:date IS NULL OR session.sessionDate = :date)
+                     AND (CAST(:date AS LocalDate) IS NULL OR session.sessionDate = :date)
                      AND (:type IS NULL OR session.sessionType = :type)
               ))
             ORDER BY doctor.fullName ASC
@@ -49,15 +49,15 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
                     SELECT COUNT(doctor)
                     FROM Doctor doctor
                     WHERE doctor.active = true
-                      AND (:name IS NULL OR
-                           LOWER(doctor.fullName) LIKE LOWER(CONCAT('%', :name, '%')))
+                      AND (CAST(:name AS String) IS NULL OR
+                           LOWER(doctor.fullName) LIKE LOWER(CONCAT('%', CAST(:name AS String), '%')))
                       AND (:specialisationId IS NULL OR doctor.specialisation.id = :specialisationId)
-                      AND ((:date IS NULL AND :type IS NULL) OR EXISTS (
+                      AND ((CAST(:date AS LocalDate) IS NULL AND :type IS NULL) OR EXISTS (
                            SELECT session.id
                            FROM Session session
                            WHERE session.doctor = doctor
                              AND session.status IN :sessionStatuses
-                             AND (:date IS NULL OR session.sessionDate = :date)
+                             AND (CAST(:date AS LocalDate) IS NULL OR session.sessionDate = :date)
                              AND (:type IS NULL OR session.sessionType = :type)
                       ))
                     """)
@@ -88,8 +88,8 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
             FROM Session session
             WHERE session.doctor.id IN :doctorIds
               AND session.status IN :sessionStatuses
-              AND ((:requestedDate IS NOT NULL AND session.sessionDate = :requestedDate)
-                   OR (:requestedDate IS NULL AND session.sessionDate >= :today))
+              AND ((CAST(:requestedDate AS LocalDate) IS NOT NULL AND session.sessionDate = :requestedDate)
+                   OR (CAST(:requestedDate AS LocalDate) IS NULL AND session.sessionDate >= :today))
               AND (:type IS NULL OR session.sessionType = :type)
             GROUP BY session.doctor.id
             """)
