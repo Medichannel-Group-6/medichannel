@@ -1,579 +1,237 @@
-import Link from "next/link";
-import { Suspense } from "react";
-import { Alert } from "@/components/ui/Alert";
-import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { FormField } from "@/components/ui/FormField";
-import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
-import { formatDate, formatLkr, formatTime } from "@/lib/format";
-import { readSessionToken, serverApi } from "@/lib/server-api";
+"use client";
 
-type Specialisation = {
-  id: number;
-  name: string;
+import { Suspense, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { api } from "@/lib/api";
+import { DoctorCard } from "@/components/catalogue/DoctorCard";
+import {
+  DoctorSearchFilters,
+  type DoctorFilterValues,
+} from "@/components/catalogue/DoctorSearchFilters";
+import type {
+  PageResponse,
+  PublicDoctor,
+  SessionType,
+  Specialisation,
+} from "@/lib/types/catalogue";
+
+type FetchResult<T> = {
+  key: string;
+  value?: T;
+  error?: string;
 };
 
-type Doctor = {
-  id: number;
-  fullName: string;
-  specialisationId: number | null;
-  specialisationName: string;
-  qualifications: string;
-  bio: string;
-  fee: number;
-  roomName: string | null;
-  nextAvailableSlot: string | null;
-  availableWeekdays: number[];
-  availableTypes: string[];
-};
-
-type SessionSlot = {
-  doctorId: number;
-  sessionDate: string;
-  startTime: string;
-  sessionType: string;
-  status: string;
-  roomName: string | null;
-};
-
-type SearchParams = {
-  q?: string;
-  name?: string;
-  spec?: string;
-  date?: string;
-  type?: string;
-};
-
-const SAMPLE_SPECIALISATIONS: Specialisation[] = [
-  { id: 1, name: "Cardiology" },
-  { id: 2, name: "Dermatology" },
-  { id: 3, name: "General Medicine" },
-  { id: 4, name: "Obstetrics & Gynaecology" },
-  { id: 5, name: "Orthopaedics" },
-  { id: 6, name: "Paediatrics" },
-];
-
-const SAMPLE_DOCTORS: Doctor[] = [
-  {
-    id: 101,
-    fullName: "Dr. Amara Perera",
-    specialisationId: 1,
-    specialisationName: "Cardiology",
-    qualifications: "MBBS, MD (Cardiology)",
-    bio: "Provides adult heart health consultations and preventive care.",
-    fee: 3500,
-    roomName: "Clinic Room 2",
-    nextAvailableSlot: null,
-    availableWeekdays: [1, 4],
-    availableTypes: ["PHYSICAL", "ONLINE"],
-  },
-  {
-    id: 102,
-    fullName: "Dr. Nimal Fernando",
-    specialisationId: 2,
-    specialisationName: "Dermatology",
-    qualifications: "MBBS, MD (Dermatology)",
-    bio: "Supports patients with a range of skin and hair conditions.",
-    fee: 2500,
-    roomName: "Clinic Room 5",
-    nextAvailableSlot: null,
-    availableWeekdays: [2, 5],
-    availableTypes: ["PHYSICAL"],
-  },
-  {
-    id: 103,
-    fullName: "Dr. Kavindi Silva",
-    specialisationId: 6,
-    specialisationName: "Paediatrics",
-    qualifications: "MBBS, DCH",
-    bio: "Offers general paediatric consultations and child wellness visits.",
-    fee: 3000,
-    roomName: "Clinic Room 1",
-    nextAvailableSlot: null,
-    availableWeekdays: [3, 6],
-    availableTypes: ["PHYSICAL", "ONLINE"],
-  },
-];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+function collection<T>(response: T[] | PageResponse<T>): T[] {
+  return Array.isArray(response) ? response : response.content;
 }
 
-function extractRows(value: unknown): unknown[] {
-  if (Array.isArray(value)) return value;
-  if (isRecord(value) && Array.isArray(value.content)) return value.content;
-  return [];
+function errorMessage(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : "The request could not be completed. Please try again.";
 }
 
-function toNumber(value: unknown): number | null {
-  const number = Number(value);
-  return Number.isSafeInteger(number) ? number : null;
+function parseSessionType(value: string | null): "" | SessionType {
+  return value === "PHYSICAL" || value === "ONLINE" ? value : "";
 }
 
-function toDoctor(value: unknown): Doctor | null {
-  if (!isRecord(value)) return null;
-  const id = toNumber(value.id);
-  const fullName =
-    typeof value.fullName === "string"
-      ? value.fullName
-      : typeof value.name === "string"
-        ? value.name
-        : null;
-  if (id === null || !fullName) return null;
-
-  const specialisation = isRecord(value.specialisation)
-    ? value.specialisation
-    : isRecord(value.specialization)
-      ? value.specialization
-      : null;
-  const specialisationId =
-    toNumber(value.specialisationId ?? specialisation?.id) ?? null;
-  const specialisationName =
-    (typeof value.specialisationName === "string" &&
-    value.specialisationName) ||
-    (typeof specialisation?.name === "string" && specialisation.name) ||
-    "Medical care";
-  const fee = Number(value.fee);
-  const nextAvailableSlot =
-    typeof value.nextAvailableSlot === "string"
-      ? value.nextAvailableSlot
-      : null;
-
-  return {
-    id,
-    fullName,
-    specialisationId,
-    specialisationName,
-    qualifications:
-      typeof value.qualifications === "string" ? value.qualifications : "",
-    bio: typeof value.bio === "string" ? value.bio : "",
-    fee: Number.isFinite(fee) && fee >= 0 ? fee : 0,
-    roomName:
-      typeof value.roomName === "string" && value.roomName
-        ? value.roomName
-        : null,
-    nextAvailableSlot,
-    availableWeekdays: [],
-    availableTypes: [],
-  };
-}
-
-function toSession(value: unknown): SessionSlot | null {
-  if (!isRecord(value)) return null;
-  const doctor = isRecord(value.doctor) ? value.doctor : null;
-  const doctorId = toNumber(value.doctorId ?? doctor?.id);
-  const sessionDate =
-    typeof value.sessionDate === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(value.sessionDate)
-      ? value.sessionDate
-      : null;
-  const startTime =
-    typeof value.startTime === "string" &&
-    /^([01]\d|2[0-3]):[0-5]\d$/.test(value.startTime)
-      ? value.startTime
-      : null;
-  if (
-    doctorId === null ||
-    sessionDate === null ||
-    startTime === null ||
-    typeof value.status !== "string"
-  ) {
-    return null;
-  }
-  const room = isRecord(value.room) ? value.room : null;
-  return {
-    doctorId,
-    sessionDate,
-    startTime,
-    sessionType:
-      typeof value.sessionType === "string" ? value.sessionType : "PHYSICAL",
-    status: value.status,
-    roomName:
-      (typeof value.roomName === "string" && value.roomName) ||
-      (typeof room?.name === "string" && room.name) ||
-      null,
-  };
-}
-
-function toSpecialisation(value: unknown): Specialisation | null {
-  if (!isRecord(value)) return null;
-  const id = toNumber(value.id);
-  if (id === null || typeof value.name !== "string") return null;
-  return { id, name: value.name };
-}
-
-function getColomboToday(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: "Asia/Colombo",
-    year: "numeric",
-  }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
-function getNextSampleDate(weekdays: number[]): string {
-  const today = getColomboToday();
-  const date = new Date(`${today}T00:00:00Z`);
-  const weekday = date.getUTCDay();
-  const offset = Math.min(
-    ...weekdays.map((day) => (day - weekday + 7) % 7),
+function LoadingState() {
+  return (
+    <p role="status" aria-live="polite" className="rounded-lg bg-slate-50 p-5 text-slate-600">
+      Loading doctors…
+    </p>
   );
-  date.setUTCDate(date.getUTCDate() + offset);
-  return date.toISOString().slice(0, 10);
 }
 
-function filterSampleDoctors(
-  doctors: Doctor[],
-  query: string,
-  spec: string,
-  date: string,
-  type: string,
-): Doctor[] {
-  const keyword = query.trim().toLowerCase();
-  const requestedDay = date
-    ? new Date(`${date}T00:00:00Z`).getUTCDay()
-    : null;
-  return doctors.filter((doctor) => {
-    const matchesText =
-      !keyword ||
-      `${doctor.fullName} ${doctor.specialisationName} ${doctor.qualifications} ${doctor.bio}`
-        .toLowerCase()
-        .includes(keyword);
-    const matchesSpecialisation =
-      !spec ||
-      String(doctor.specialisationId) === spec ||
-      doctor.specialisationName.toLowerCase() === spec.toLowerCase();
-    const matchesDate =
-      requestedDay === null || doctor.availableWeekdays.includes(requestedDay);
-    const matchesType =
-      !type || doctor.availableTypes.includes(type.toUpperCase());
-    return (
-      matchesText && matchesSpecialisation && matchesDate && matchesType
-    );
+function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-5 text-red-900">
+      <p>{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-3 min-h-10 rounded-lg border border-red-300 px-4 font-semibold hover:bg-red-100"
+      >
+        Retry
+      </button>
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center">
+      <h2 className="font-semibold text-slate-900">No doctors found</h2>
+      <p className="mt-2 text-slate-600">Try changing or clearing your filters.</p>
+    </div>
+  );
+}
+
+function Pagination({
+  page,
+  totalPages,
+  onChange,
+}: {
+  page: number;
+  totalPages: number;
+  onChange: (page: number) => void;
+}) {
+  if (totalPages <= 1) return null;
+  return (
+    <nav aria-label="Doctor search pages" className="mt-8 flex items-center justify-center gap-4">
+      <button
+        type="button"
+        disabled={page <= 0}
+        onClick={() => onChange(page - 1)}
+        className="min-h-11 rounded-lg border border-slate-300 px-4 font-medium disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Previous
+      </button>
+      <span aria-live="polite" className="text-sm text-slate-700">
+        Page {page + 1} of {totalPages}
+      </span>
+      <button
+        type="button"
+        disabled={page + 1 >= totalPages}
+        onClick={() => onChange(page + 1)}
+        className="min-h-11 rounded-lg border border-slate-300 px-4 font-medium disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Next
+      </button>
+    </nav>
+  );
+}
+
+function DoctorDirectory() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const query = searchParams.toString();
+  const [retry, setRetry] = useState(0);
+  const requestKey = `${query}|${retry}`;
+  const [result, setResult] = useState<FetchResult<PageResponse<PublicDoctor>>>({
+    key: "",
   });
-}
+  const [specialisationRetry, setSpecialisationRetry] = useState(0);
+  const [specialisationResult, setSpecialisationResult] = useState<FetchResult<Specialisation[]>>({
+    key: "",
+  });
 
-async function loadSpecialisations(): Promise<{
-  items: Specialisation[];
-  isSample: boolean;
-}> {
-  try {
-    const response = await serverApi<unknown>("/public/specialisations", {
-      auth: false,
-      cache: "no-store",
-    });
-    const items = extractRows(response)
-      .map(toSpecialisation)
-      .filter((item): item is Specialisation => item !== null);
-    if (items.length > 0) return { items, isSample: false };
-  } catch {
-    // The local list keeps the filter usable without the catalogue API.
-  }
-  return { items: SAMPLE_SPECIALISATIONS, isSample: true };
-}
-
-async function loadDoctors(
-  query: string,
-  spec: string,
-  date: string,
-  type: string,
-): Promise<{ items: Doctor[]; isSample: boolean }> {
-  const params = new URLSearchParams({ page: "0", size: "100" });
-  if (query) params.set("name", query);
-  if (spec) params.set("specialisationId", spec);
-  if (date) params.set("date", date);
-  if (type) params.set("type", type);
-  try {
-    const response = await serverApi<unknown>(
-      `/public/doctors?${params.toString()}`,
-      { auth: false, cache: "no-store" },
-    );
-    const items = extractRows(response)
-      .map(toDoctor)
-      .filter((item): item is Doctor => item !== null);
-    if (items.length > 0) {
-      return {
-        items: items.filter((doctor) =>
-          filterSampleDoctors([doctor], query, spec, "", "").length > 0,
-        ),
-        isSample: false,
-      };
-    }
-  } catch {
-    // Search continues against sample profiles when the public API is offline.
-  }
-  return {
-    items: filterSampleDoctors(SAMPLE_DOCTORS, query, spec, date, type),
-    isSample: true,
+  const initialValues: DoctorFilterValues = {
+    name: searchParams.get("name") ?? "",
+    specialisationId: searchParams.get("specialisationId") ?? "",
+    date: searchParams.get("date") ?? "",
+    type: parseSessionType(searchParams.get("type")),
   };
-}
 
-async function loadSessions(date: string, type: string): Promise<SessionSlot[]> {
-  const params = new URLSearchParams({ page: "0", size: "100" });
-  if (date) params.set("date", date);
-  if (type) params.set("type", type);
-  try {
-    const response = await serverApi<unknown>(
-      `/public/sessions?${params.toString()}`,
-      { auth: false, cache: "no-store" },
-    );
-    return extractRows(response)
-      .map(toSession)
-      .filter((item): item is SessionSlot => item !== null);
-  } catch {
-    return [];
+  useEffect(() => {
+    let active = true;
+    const path = `/public/doctors${query ? `?${query}` : ""}`;
+    api.get<PageResponse<PublicDoctor>>(path)
+      .then((value) => {
+        if (active) setResult({ key: requestKey, value });
+      })
+      .catch((error: unknown) => {
+        if (active) setResult({ key: requestKey, error: errorMessage(error) });
+      });
+    return () => {
+      active = false;
+    };
+  }, [query, requestKey]);
+
+  useEffect(() => {
+    let active = true;
+    const key = String(specialisationRetry);
+    api.get<Specialisation[] | PageResponse<Specialisation>>("/public/specialisations")
+      .then((response) => {
+        if (active) setSpecialisationResult({ key, value: collection(response) });
+      })
+      .catch((error: unknown) => {
+        if (active) setSpecialisationResult({ key, error: errorMessage(error) });
+      });
+    return () => {
+      active = false;
+    };
+  }, [specialisationRetry]);
+
+  function applyFilters(values: DoctorFilterValues) {
+    const next = new URLSearchParams();
+    if (values.name.trim()) next.set("name", values.name.trim());
+    if (values.specialisationId) next.set("specialisationId", values.specialisationId);
+    if (values.date) next.set("date", values.date);
+    if (values.type) next.set("type", values.type);
+    const search = next.toString();
+    router.push(search ? `${pathname}?${search}` : pathname);
   }
-}
 
-function getNextSession(
-  doctor: Doctor,
-  sessions: SessionSlot[],
-): SessionSlot | null {
-  const today = getColomboToday();
-  return (
-    sessions
-      .filter(
-        (session) =>
-          session.doctorId === doctor.id &&
-          session.sessionDate >= today &&
-          session.status !== "CANCELLED" &&
-          session.status !== "COMPLETED",
-      )
-      .sort((left, right) =>
-        `${left.sessionDate}T${left.startTime}`.localeCompare(
-          `${right.sessionDate}T${right.startTime}`,
-        ),
-      )[0] ?? null
-  );
-}
+  function changePage(nextPage: number) {
+    const next = new URLSearchParams(searchParams.toString());
+    if (nextPage <= 0) next.delete("page");
+    else next.set("page", String(nextPage));
+    const search = next.toString();
+    router.push(search ? `${pathname}?${search}` : pathname);
+  }
 
-function DirectoryFallback() {
-  return (
-    <section
-      aria-busy="true"
-      className="mx-auto max-w-7xl px-4 py-10 text-sm text-slate-600 sm:px-6 lg:px-8"
-    >
-      Loading doctor directory…
-    </section>
-  );
-}
-
-export default function DoctorsPage({
-  searchParams,
-}: {
-  searchParams: Promise<SearchParams>;
-}) {
-  return (
-    <Suspense fallback={<DirectoryFallback />}>
-      <DoctorsDirectory searchParams={searchParams} />
-    </Suspense>
-  );
-}
-
-async function DoctorsDirectory({
-  searchParams,
-}: {
-  searchParams: Promise<SearchParams>;
-}) {
-  const params = await searchParams;
-  const query = (params.q ?? params.name ?? "").trim();
-  const spec = params.spec ?? "";
-  const date =
-    params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)
-      ? params.date
-      : "";
-  const type = params.type === "PHYSICAL" || params.type === "ONLINE"
-    ? params.type
-    : "";
-  const [doctorResult, specialisationResult, sessions, sessionToken] =
-    await Promise.all([
-      loadDoctors(query, spec, date, type),
-      loadSpecialisations(),
-      loadSessions(date, type),
-      readSessionToken(),
-    ]);
-  const doctors = doctorResult.items;
-  const bookingPath = (doctorId: number) =>
-    `/appointments/new?doctorId=${encodeURIComponent(String(doctorId))}`;
+  const loading = result.key !== requestKey;
+  const specialisationsLoading =
+    specialisationResult.key !== String(specialisationRetry);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <header className="max-w-3xl">
-        <p className="text-sm font-semibold text-blue-800">Lanka Care Hospital</p>
-        <h1 className="mt-2 text-3xl font-bold text-slate-900">
-          Find a doctor
-        </h1>
-        <p className="mt-3 text-slate-600">
-          Search by doctor or specialisation, then check session availability.
-        </p>
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+      <header className="mb-6">
+        <p className="text-sm font-semibold uppercase tracking-wide text-teal-800">Lanka Care Hospital</p>
+        <h1 className="mt-1 text-3xl font-bold text-slate-900">Find a doctor</h1>
+        <p className="mt-2 text-slate-600">Search specialists and available consultation sessions.</p>
       </header>
 
-      {(doctorResult.isSample || specialisationResult.isSample) && (
-        <Alert variant="info" className="mt-6">
-          The live directory is unavailable or has no listings. Sample doctor
-          profiles are shown; search and filters apply to those examples.
-        </Alert>
-      )}
+      <DoctorSearchFilters
+        key={`${initialValues.name}|${initialValues.specialisationId}|${initialValues.date}|${initialValues.type}`}
+        specialisations={specialisationResult.value ?? []}
+        specialisationsLoading={specialisationsLoading}
+        specialisationsError={specialisationResult.key === String(specialisationRetry)
+          ? specialisationResult.error ?? null
+          : null}
+        initialValues={initialValues}
+        onApply={applyFilters}
+        onRetrySpecialisations={() => setSpecialisationRetry((value) => value + 1)}
+      />
 
-      <Card className="mt-6">
-        <form action="/doctors" method="get">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <FormField label="Name or keyword">
-              <Input
-                type="search"
-                name="q"
-                defaultValue={query}
-                placeholder="Doctor or care area"
-              />
-            </FormField>
-            <FormField label="Specialisation">
-              <Select name="spec" defaultValue={spec}>
-                <option value="">All specialisations</option>
-                {specialisationResult.items.map((specialisation) => (
-                  <option
-                    key={specialisation.id}
-                    value={String(specialisation.id)}
-                  >
-                    {specialisation.name}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            <FormField label="Available on">
-              <Input
-                type="date"
-                name="date"
-                min={getColomboToday()}
-                defaultValue={date}
-              />
-            </FormField>
-            <FormField label="Visit type">
-              <Select name="type" defaultValue={type}>
-                <option value="">Any visit type</option>
-                <option value="PHYSICAL">In clinic</option>
-                <option value="ONLINE">Online</option>
-              </Select>
-            </FormField>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <button
-              type="submit"
-              className="min-h-10 rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"
-            >
-              Apply filters
-            </button>
-            <Link
-              href="/doctors"
-              className="inline-flex min-h-10 items-center rounded-md px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
-            >
-              Clear filters
-            </Link>
-          </div>
-        </form>
-      </Card>
+      <section aria-labelledby="results-title" className="mt-8">
+        <h2 id="results-title" className="sr-only">Doctor search results</h2>
+        {loading ? (
+          <LoadingState />
+        ) : result.error ? (
+          <ErrorState message={result.error} onRetry={() => setRetry((value) => value + 1)} />
+        ) : result.value && result.value.content.length === 0 ? (
+          <EmptyState />
+        ) : result.value ? (
+          <>
+            <p className="mb-4 text-sm text-slate-600">
+              {result.value.totalElements} {result.value.totalElements === 1 ? "doctor" : "doctors"} found
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {result.value.content.map((doctor) => (
+                <DoctorCard key={doctor.id} doctor={doctor} />
+              ))}
+            </div>
+            <Pagination
+              page={result.value.page}
+              totalPages={result.value.totalPages}
+              onChange={changePage}
+            />
+          </>
+        ) : (
+          <LoadingState />
+        )}
+      </section>
+    </main>
+  );
+}
 
-      <div className="mt-8 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-xl font-semibold text-slate-900">
-          Doctors and sessions
-        </h2>
-        <p className="text-sm text-slate-600">
-          {doctors.length} {doctors.length === 1 ? "doctor" : "doctors"} found
-        </p>
-      </div>
-
-      {doctors.length === 0 ? (
-        <Card className="mt-4">
-          <EmptyState
-            icon="⌕"
-            text="No doctors match these filters. Try another name, date, or specialisation."
-            action={
-              <Link
-                href="/doctors"
-                className="text-sm font-semibold text-blue-800 hover:text-blue-950"
-              >
-                Clear filters
-              </Link>
-            }
-          />
-        </Card>
-      ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          {doctors.map((doctor) => {
-            const nextSession = getNextSession(doctor, sessions);
-            const roomName = nextSession?.roomName ?? doctor.roomName;
-            const nextAvailable =
-              (nextSession &&
-                `${formatDate(nextSession.sessionDate)} · ${formatTime(nextSession.startTime)}`) ||
-              doctor.nextAvailableSlot ||
-              (doctorResult.isSample
-                ? `${formatDate(getNextSampleDate(doctor.availableWeekdays))} · session times vary`
-                : "See profile for upcoming sessions");
-            const bookUrl = bookingPath(doctor.id);
-            const bookHref = sessionToken
-              ? bookUrl
-              : `/login?next=${encodeURIComponent(bookUrl)}`;
-
-            return (
-              <Card key={doctor.id} className="flex flex-col">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-medium text-blue-800">
-                      {doctor.specialisationName}
-                    </p>
-                    <h3 className="mt-1 text-lg font-semibold text-slate-900">
-                      <Link
-                        href={`/doctors/${doctor.id}`}
-                        className="hover:text-blue-800 focus-visible:outline-none focus-visible:underline"
-                      >
-                        {doctor.fullName}
-                      </Link>
-                    </h3>
-                    {doctor.qualifications && (
-                      <p className="mt-1 text-sm text-slate-600">
-                        {doctor.qualifications}
-                      </p>
-                    )}
-                  </div>
-                  <p className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-900">
-                    {formatLkr(doctor.fee)}
-                  </p>
-                </div>
-                <dl className="mt-5 grid gap-3 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2">
-                  <div>
-                    <dt className="font-medium text-slate-500">Clinic room</dt>
-                    <dd className="mt-1 text-slate-900">
-                      {roomName ?? "Room assigned per session"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-medium text-slate-500">
-                      Next available
-                    </dt>
-                    <dd className="mt-1 text-slate-900">{nextAvailable}</dd>
-                  </div>
-                </dl>
-                <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-                  <Link
-                    href={bookHref}
-                    className="inline-flex min-h-10 items-center justify-center rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"
-                  >
-                    {sessionToken ? "Book appointment" : "Login to book"}
-                  </Link>
-                  <Link
-                    href={`/doctors/${doctor.id}`}
-                    className="inline-flex min-h-10 items-center justify-center rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
-                  >
-                    View profile
-                  </Link>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-    </div>
+export default function DoctorsPage() {
+  return (
+    <Suspense fallback={<LoadingState />}>
+      <DoctorDirectory />
+    </Suspense>
   );
 }

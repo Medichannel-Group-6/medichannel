@@ -2,10 +2,22 @@ const COLOMBO_TIME_ZONE = "Asia/Colombo";
 const COLOMBO_OFFSET_MINUTES = 5 * 60 + 30;
 
 function toDate(value: Date | string | number): Date {
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  if (typeof value !== "string") {
+    return value instanceof Date ? value : new Date(value);
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return new Date(`${value}T00:00:00+05:30`);
   }
-  return value instanceof Date ? value : new Date(value);
+
+  if (
+    /^\d{4}-\d{2}-\d{2}T/.test(value) &&
+    !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
+  ) {
+    return new Date(`${value}+05:30`);
+  }
+
+  return new Date(value);
 }
 
 /** Formats a date using the Asia/Colombo calendar date. */
@@ -18,16 +30,16 @@ export function formatDate(value: Date | string | number): string {
   }).format(toDate(value));
 }
 
-/** Formats an HH:mm wall-clock value as a 12-hour Asia/Colombo time. */
+/** Formats an HH:mm or HH:mm:ss wall-clock value as a 12-hour Asia/Colombo time. */
 export function formatTime(value: string): string {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.\d{1,9})?)?$/.exec(value);
   if (!match) {
     throw new RangeError(`Invalid time value: ${value}`);
   }
 
-  const [, hour, minute] = match;
+  const [, hour, minute, second = "0"] = match;
   const utcMilliseconds =
-    Date.UTC(2020, 0, 1, Number(hour), Number(minute)) -
+    Date.UTC(2020, 0, 1, Number(hour), Number(minute), Number(second)) -
     COLOMBO_OFFSET_MINUTES * 60_000;
 
   return new Intl.DateTimeFormat("en-US", {
