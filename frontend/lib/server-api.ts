@@ -3,9 +3,9 @@ import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 
 import { ApiError, toApiError } from "@/lib/api";
+import { SESSION_COOKIE } from "@/lib/session-token";
 
-/** httpOnly cookie that holds the Spring JWT. */
-export const SESSION_COOKIE = "mc_session";
+export { SESSION_COOKIE };
 
 /** httpOnly: JavaScript cannot read it. secure in production: HTTPS only. lax: not sent on cross-site POSTs. */
 export function setSessionCookie(response: NextResponse, token: string, maxAgeSeconds: number) {
