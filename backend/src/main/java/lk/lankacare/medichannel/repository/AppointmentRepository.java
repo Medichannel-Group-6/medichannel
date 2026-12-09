@@ -55,4 +55,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
         Long getCompletedCount();
     }
+
+    // --- added by m4 ---
+    boolean existsBySessionIdAndStatus(Long sessionId, AppointmentStatus status);
+
+    Optional<Appointment> findFirstBySessionIdAndStatusOrderByAppointmentNumberAsc(Long sessionId,
+                                                                                   AppointmentStatus status);
 }
