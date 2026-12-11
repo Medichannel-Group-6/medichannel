@@ -6,10 +6,14 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.repository.query.Param;
 
 import lk.lankacare.medichannel.entity.Appointment;
 import lk.lankacare.medichannel.entity.enums.AppointmentStatus;
+import java.time.LocalDate;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
 
@@ -26,4 +30,64 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findBySessionIdAndStatusInOrderByAppointmentNumber(Long sessionId,
                                                                         Collection<AppointmentStatus> statuses);
+
+    // --- added by m3 ---
+    boolean existsByBookingRef(String bookingRef);
+
+    @EntityGraph(attributePaths = {"session", "session.doctor", "session.doctor.specialisation", "session.room"})
+    @Query("select a from Appointment a where a.id = :id")
+    Optional<Appointment> findDetailById(@Param("id") Long id);
+
+    @EntityGraph(attributePaths = {"session", "session.doctor", "session.doctor.specialisation", "session.room"})
+    @Query("select a from Appointment a where a.patient.id = :patientId "
+            + "and a.session.sessionDate >= :today "
+            + "and a.status in :activeStatuses order by a.session.sessionDate, a.session.startTime, a.appointmentNumber")
+    Page<Appointment> findUpcomingForPatient(@Param("patientId") Long patientId, @Param("today") LocalDate today,
+                                             @Param("activeStatuses") Collection<AppointmentStatus> activeStatuses,
+                                             Pageable pageable);
+
+    @EntityGraph(attributePaths = {"session", "session.doctor", "session.doctor.specialisation", "session.room"})
+    @Query("select a from Appointment a where a.patient.id = :patientId "
+            + "and not (a.session.sessionDate >= :today and a.status in :activeStatuses) "
+            + "order by a.session.sessionDate desc, a.session.startTime desc, a.appointmentNumber desc")
+    Page<Appointment> findPastForPatient(@Param("patientId") Long patientId, @Param("today") LocalDate today,
+                                         @Param("activeStatuses") Collection<AppointmentStatus> activeStatuses,
+                                         Pageable pageable);
+
+    @EntityGraph(attributePaths = {"session", "session.doctor", "session.doctor.specialisation", "session.room",
+            "patient"})
+    @Query("select a from Appointment a where a.id = :id")
+    Optional<Appointment> findForReceptionById(@Param("id") Long id);
+
+    @EntityGraph(attributePaths = {"session", "session.doctor", "session.doctor.specialisation", "session.room",
+            "patient"})
+    Page<Appointment> findBySessionSessionDate(LocalDate date, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"session", "session.doctor", "session.doctor.specialisation", "session.room",
+            "patient"})
+    Page<Appointment> findBySessionSessionDateAndSessionId(LocalDate date, Long sessionId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"session", "session.doctor", "session.doctor.specialisation", "session.room",
+            "patient"})
+    Page<Appointment> findByBookingRef(String bookingRef, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"session", "session.doctor", "session.doctor.specialisation", "session.room",
+            "patient"})
+    Page<Appointment> findByPatientNicHash(String nicHash, Pageable pageable);
+
+    long countBySessionIdAndAppointmentNumberGreaterThanAndAppointmentNumberLessThanAndStatusIn(
+            Long sessionId, int afterNumber, int beforeNumber, Collection<AppointmentStatus> statuses);
+
+    @EntityGraph(attributePaths = {"session", "session.doctor", "session.doctor.specialisation", "session.room",
+            "patient"})
+    @Query("select a from Appointment a where a.session.sessionDate = :date "
+            + "order by a.session.id, a.appointmentNumber")
+    Page<Appointment> findReceptionByDate(@Param("date") LocalDate date, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"session", "session.doctor", "session.doctor.specialisation", "session.room",
+            "patient"})
+    @Query("select a from Appointment a where a.session.sessionDate = :date and a.session.id = :sessionId "
+            + "order by a.session.id, a.appointmentNumber")
+    Page<Appointment> findReceptionByDateAndSession(@Param("date") LocalDate date,
+                                                    @Param("sessionId") Long sessionId, Pageable pageable);
 }
