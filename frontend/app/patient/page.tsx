@@ -1,9 +1,9 @@
-import { Card } from "@/components/ui/Card";
+import { PatientHome } from "@/components/member3/patient";
+import { loadMember3Appointments } from "@/lib/member3-server";
 
-export default function PatientDashboardPage() {
-  return (
-    <Card>
-      <h2 className="text-lg font-semibold text-slate-900">Coming soon</h2>
-    </Card>
-  );
+export const dynamic = "force-dynamic";
+
+export default async function PatientPage() {
+  const result = await loadMember3Appointments("upcoming");
+  return <PatientHome {...result} />;
 }
