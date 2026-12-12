@@ -40,7 +40,7 @@ export function DoctorCard({ doctor }: DoctorCardProps) {
         Next session: {doctor.nextSessionDate ? formatDate(doctor.nextSessionDate) : "Not scheduled"}
       </p>
       <Link
-        href={`/sessions?doctorId=${doctor.id}`}
+        href={`/doctors/${doctor.id}`}
         className="mt-auto inline-flex min-h-11 items-center pt-5 font-semibold text-teal-800 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
       >
         View sessions
